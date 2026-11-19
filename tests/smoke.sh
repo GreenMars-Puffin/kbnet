@@ -149,6 +149,29 @@ NOTICED=$(awk '/^## Deleted by the company KB as personal/{f=1;next} /^## /{f=0}
 echo "$NOTICED" | grep -q "wiki/projects/acme.md" || fail "hub purge notice not listed in the local report"
 echo "$NOTICED" | grep -q "flip.md" && fail "stale or already-personal purge notice listed"
 
+# --- hub line notices: removed lines are listed while still shared -------------
+# The hub kept acme.md but removed one line. It is found again by hash even
+# though the digest in the notice is stale, and never listed for a hash that
+# matches no shared line.
+git -C "$SEED" pull --quiet --rebase origin main
+python3 - "$CHECK3/outbox/kb/wiki/projects/acme.md" "$SEED/control/notices/personal-lines.json" <<'PY'
+import hashlib, json, sys
+sha = lambda s: hashlib.sha256(s.encode()).hexdigest()[:12]
+line = next(l.strip() for l in open(sys.argv[1], encoding="utf-8") if "New paragraph" in l)
+fid = sha("kb:wiki/projects/acme.md")
+items = [{"id": fid, "kind": "kb", "digest": "000000000000", "date": "2026-11-18",
+          "lines": [sha(f"{fid}:{line}"), "ffffffffffff"]}]
+json.dump({"items": items}, open(sys.argv[2], "w"), indent=2)
+PY
+git -C "$SEED" add -A
+git -C "$SEED" -c user.name=seed -c user.email=seed@test commit --quiet -m "hub line notice"
+git -C "$SEED" push --quiet origin main
+python3 "$ROOT/kbnet.py" run
+REMOVED=$(awk '/^## Personal lines removed by the company KB/{f=1} /^## /{if(!/Personal lines/)f=0} f' "$VAULT/kbnet/last-export-report.md")
+echo "$REMOVED" | grep -q "1 line(s) in 1 note(s)" || fail "hub line notice not counted in the local report"
+echo "$REMOVED" | grep -q "wiki/projects/acme.md" || fail "hub line notice not listed in the local report"
+echo "$REMOVED" | grep -q "New paragraph" || fail "removed line not shown in the local report"
+
 # --- self-heal: exchange mistakenly cloned from the tool repo ------------------
 export KBNET_HOME="$TMP/home2"
 mkdir -p "$KBNET_HOME"

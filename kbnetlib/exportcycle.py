@@ -116,6 +116,11 @@ def run_cycle(log=print):
         log(f"  the company KB deleted {len(purge_notices)} shared file(s) as personal — "
             "listed in your sync report")
 
+    line_notices = report.resolve_line_notices(exchange, exported)
+    if line_notices:
+        log(f"  the company KB removed personal lines from {len(line_notices)} shared "
+            "note(s) — listed in your sync report")
+
     snap = snapshot.build_snapshot(peer, notes, m, m_hash)
     snapshot.write_json(os.path.join(exchange, "outbox", "schema-snapshot.json"), snap)
     health = snapshot.build_health(
@@ -124,7 +129,7 @@ def run_cycle(log=print):
     snapshot.write_json(os.path.join(exchange, "outbox", "health.json"), health)
 
     report.write_report(vault, peer, export_stats, personal_paths, request_metas, errors,
-                        purge_notices)
+                        purge_notices, line_notices)
 
     committed = gitutil.commit_push(exchange, peer, f"kbnet export {peer} {_today()}", errors)
     # Push failures land in `errors` after health.json is written, so persist
