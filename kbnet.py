@@ -51,6 +51,12 @@ def main(argv):
         print(f"kept home: {ex.get('personal_excluded', 0)} personal notes in sync folders")
         if health.get("requests_fulfilled"):
             print(f"requests:  {', '.join(health['requests_fulfilled'])}")
+        si = health.get("signins") or {}
+        if si.get("needs_signin"):
+            print(f"sign-in:   needed for {', '.join(si['needs_signin'])} "
+                  f"(checked {si.get('checked_at')}) — run `claude`, then /mcp to sign in")
+        elif si.get("checked_at") and not si.get("error"):
+            print(f"sign-in:   all {si.get('ok', 0)} connected (checked {si['checked_at']})")
         for e in health.get("errors", []):
             print(f"issue:     {e}")
         try:

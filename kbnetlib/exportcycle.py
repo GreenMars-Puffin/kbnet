@@ -6,7 +6,7 @@ import os
 import subprocess
 import time
 
-from . import config, gitutil, manifest, report, sanitize, scan, snapshot, sources
+from . import config, gitutil, manifest, report, sanitize, scan, snapshot, sources, signins
 
 EXCHANGE_URL_TEMPLATE = os.environ.get(
     "KBNET_EXCHANGE_URL_TEMPLATE", "git@github.com:GreenMars-Puffin/kbnet-{peer}.git"
@@ -67,6 +67,14 @@ def _self_heal_exchange(cfg, exchange, errors, log):
     log("  exchange repaired — config updated")
 
 
+def _signins(log):
+    """Daily MCP sign-in summary; a failure here never stops the cycle."""
+    try:
+        return signins.check(log)
+    except Exception as e:  # noqa: BLE001
+        return {"error": f"sign-in check failed: {e.__class__.__name__}"}
+
+
 def run_cycle(log=print):
     started = time.time()
     cfg = config.load_local()
@@ -88,7 +96,8 @@ def run_cycle(log=print):
     if control.get("disabled"):
         log("  paused via control config — sending heartbeat only")
         health = snapshot.build_health(
-            peer, started, {}, [], gitutil.tool_rev(), "", errors, disabled=True
+            peer, started, {}, [], gitutil.tool_rev(), "", errors, disabled=True,
+            signins=_signins(log),
         )
         snapshot.write_json(os.path.join(exchange, "outbox", "health.json"), health)
         gitutil.commit_push(exchange, peer, f"kbnet heartbeat (paused) {_today()}", errors)
@@ -124,7 +133,8 @@ def run_cycle(log=print):
     snap = snapshot.build_snapshot(peer, notes, m, m_hash)
     snapshot.write_json(os.path.join(exchange, "outbox", "schema-snapshot.json"), snap)
     health = snapshot.build_health(
-        peer, started, export_stats, fulfilled, gitutil.tool_rev(), m_hash, errors
+        peer, started, export_stats, fulfilled, gitutil.tool_rev(), m_hash, errors,
+        signins=_signins(log),
     )
     snapshot.write_json(os.path.join(exchange, "outbox", "health.json"), health)
 

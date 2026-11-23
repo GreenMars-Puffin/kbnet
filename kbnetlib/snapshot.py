@@ -57,7 +57,7 @@ def write_json(path, data):
         f.write("\n")
 
 
-def build_health(peer, started, export_stats, fulfilled, tool_rev, m_hash, errors, disabled=False):
+def build_health(peer, started, export_stats, fulfilled, tool_rev, m_hash, errors, disabled=False, signins=None):
     return {
         "peer": peer,
         "ran_at": _now(),
@@ -68,4 +68,5 @@ def build_health(peer, started, export_stats, fulfilled, tool_rev, m_hash, error
         "export": export_stats,
         "requests_fulfilled": fulfilled,
         "errors": errors,
+        "signins": signins,
     }
