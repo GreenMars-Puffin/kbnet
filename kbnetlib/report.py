@@ -142,8 +142,16 @@ def write_report(vault, peer, export_stats, personal_paths, request_metas, error
         "",
         "## Synced to the GreenMars KB",
         f"- **{export_stats['synced']}** business note(s) in sync "
-        f"({export_stats['updated']} updated, {export_stats['removed']} removed this run)",
+        f"({export_stats['updated']} updated this run)",
     ]
+    if export_stats.get("removed"):
+        # "N removed" read as the company KB deleting notes (2026-11-24 report).
+        # It is only kbnet taking back its own shared copy; the vault is untouched.
+        lines.append(
+            f"- {export_stats['removed']} note(s) stopped syncing this run because they "
+            "were deleted, moved or marked personal in your vault. Only the shared "
+            "copy was taken back; kbnet never changes or deletes anything in your vault."
+        )
     if export_stats.get("personal_excluded"):
         lines.append(
             f"- {export_stats['personal_excluded']} note(s) inside your sync folders "
