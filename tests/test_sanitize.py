@@ -57,6 +57,27 @@ class StripPersonal(unittest.TestCase):
     def test_two_boxes(self):
         self.check("> [!personal]\n> SECRET\n\nmid\n\n> [!personal]\n> SECRET", ["mid"], removed=2)
 
+    def test_nested_list_inside_callout_multiparagraph(self):
+        self.check(
+            "> [!tier-3] Outer\n> - > [!personal]\n>   > SECRET one\n>   >\n>   > SECRET two\n> - keep bullet",
+            ["[!tier-3]", "- keep bullet"],
+        )
+
+    def test_trailing_blank_quote_line_does_not_eat_next_paragraph(self):
+        self.check(
+            "> [!personal]\n> SECRET\n>\nkeep business paragraph",
+            ["keep business paragraph"],
+        )
+
+    def test_lazy_stops_at_thematic_break(self):
+        self.check(
+            "> [!personal]\n> SECRET\n---\nkeep after rule",
+            ["---", "keep after rule"],
+        )
+
+    def test_foldable_callout(self):
+        self.check("> [!personal]- Hidden\n> SECRET\n\nafter", ["after"])
+
 
 if __name__ == "__main__":
     unittest.main()

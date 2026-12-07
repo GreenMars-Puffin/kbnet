@@ -18,39 +18,51 @@ its paragraph: when in doubt, the text stays home.
 """
 import re
 
-# Optional indent, optional list marker, then one or more ">" marks.
-_PREFIX = r"[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?"
-_CALLOUT_RE = re.compile(r"^" + _PREFIX + r"((?:>[ \t]*)+)\[!([A-Za-z0-9_-]+)\]")
-_DEPTH_RE = re.compile(r"^" + _PREFIX + r"((?:>[ \t]*)+)")
+# Interleaved list markers and quote marks (e.g. "> > ", "- > ", "> - > ").
+_LIST_MARK = r"(?:[-*+]|\d+[.)])[ \t]+"
+_CONTAINER_RE = re.compile(r"^((?:[ \t]*(?:>|" + _LIST_MARK + r"))*[ \t]*>[ \t]*)")
+_CALLOUT_RE = re.compile(
+    r"^((?:[ \t]*(?:>|" + _LIST_MARK + r"))*[ \t]*>[ \t]*)\[!([A-Za-z0-9_-]+)\]"
+)
+_QUOTES_RE = re.compile(r"^[ \t]*(?:>[ \t]*)+")
 _LEFTOVER_RE = re.compile(r"^[ \t>*+\-\d.)]*\[!([A-Za-z0-9_-]+)\]")
-_BLOCK_START_RE = re.compile(r"^[ \t]*(#|```|~~~|(?:[-*+]|\d+[.)])[ \t])")
+_BLOCK_START_RE = re.compile(
+    r"^[ \t]*(#|```|~~~|" + _LIST_MARK + r"|(?:-[ \t]*){3,}$|(?:\*[ \t]*){3,}$|(?:_[ \t]*){3,}$)"
+)
 
 
-def _depth(line):
-    m = _DEPTH_RE.match(line)
-    return m.group(1).count(">") if m else 0
+def _depth_and_body(line):
+    m = _CONTAINER_RE.match(line)
+    if not m:
+        return 0, line
+    return m.group(1).count(">"), line[m.end():]
 
 
 def strip_personal_callouts(text, extra_names=()):
     names = {"personal"} | {str(n).lower() for n in extra_names}
     out = []
     removed = 0
-    box_depth = 0      # >0 while inside a personal box
-    lazy = False       # after a box: drop plain lines until a blank line
+    box_depth = 0       # >0 while inside a personal box
+    box_can_lazy = False  # True if the last line inside the box had non-blank text
+    lazy = False        # after a box: drop plain lines until a blank line
     for line in text.split("\n"):
         if box_depth:
-            if _depth(line) >= box_depth:
+            depth, body = _depth_and_body(line)
+            if depth >= box_depth:
+                box_can_lazy = bool(body.strip())
                 continue
             box_depth = 0
-            lazy = True
+            lazy = box_can_lazy
+            box_can_lazy = False
         if lazy:
-            body = _DEPTH_RE.sub("", line, count=1)
+            body = _QUOTES_RE.sub("", line, count=1)
             if body.strip() and not _BLOCK_START_RE.match(body):
                 continue
             lazy = False
         m = _CALLOUT_RE.match(line)
         if m and m.group(2).lower() in names:
             box_depth = m.group(1).count(">")
+            box_can_lazy = True
             removed += 1
             continue
         m = _LEFTOVER_RE.match(line)
